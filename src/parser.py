@@ -62,6 +62,9 @@ def parse_pdf(pdf_path: Path, raw_dir: Path, cfg: dict) -> tuple[Path, str]:
 
     _ensure_server()
 
+    timeout = int(cfg.get("timeout_seconds", 7200))
+    max_wait_retries = int(cfg.get("server_ready_retries", 6))
+
     # MinerU 4.x: mineru parse <path> --tier X -p all -o <输出.md 文件路径>
     # -p all 必须显式指定（默认只解析前 10 页）；-o 是文件而非目录；
     # --wait 是 CLI 内联等待上限（默认 60s），整本书远不够，须显式给足
@@ -76,9 +79,6 @@ def parse_pdf(pdf_path: Path, raw_dir: Path, cfg: dict) -> tuple[Path, str]:
     ]
     log.info("MinerU 解析开始: %s", pdf_path.name)
     log.debug("命令: %s", " ".join(cmd))
-
-    timeout = int(cfg.get("timeout_seconds", 7200))
-    max_wait_retries = int(cfg.get("server_ready_retries", 6))
 
     for attempt in range(max_wait_retries + 1):
         try:

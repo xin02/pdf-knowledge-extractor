@@ -1,0 +1,5 @@
+# torch/torchvision 请按 README 单独安装（需 CUDA 版，走 pytorch 官方源）
+mineru[torch]
+openai>=1.40
+pyyaml>=6.0
+python-dotenv>=1.0

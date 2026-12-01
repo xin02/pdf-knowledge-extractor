@@ -1,0 +1,33 @@
+# PDF Knowledge Extractor 配置文件
+# LLM 相关配置在 .env 中（api_key / base_url / model）
+
+llm:
+  # 整理温度：知识提取建议低温
+  temperature: 0.2
+  # 单块最大字符数（按标题切章后，超长章节再滑窗切到此大小）
+  max_chunk_chars: 24000
+  # 块级整理的并发请求数
+  concurrency: 4
+  # 单次请求失败重试次数
+  max_retries: 3
+  # 是否生成复习问答
+  qa_enabled: true
+  # 全书问答数量
+  qa_count: 15
+
+parser:
+  # MinerU 4.x 解析档位: flash(文本层直取最快) / basic(ONNX CPU) /
+  # standard(ONNX+llama.cpp，OCR 完整能力，推荐) / advanced(更高精度)
+  tier: standard
+  # 解析页码: all 全书 / '1-5,8' 指定页 / 'r3-r1' 倒数页码
+  pages: all
+  # 子进程解析超时（秒），整本书较慢，默认 2 小时
+  timeout_seconds: 7200
+
+paths:
+  # 默认输入目录（批量模式扫描这里的所有 PDF）
+  input: ./input
+  notes: ./output/notes    # 最终 .md 笔记
+  raw: ./output/raw        # MinerU 原始输出（中间产物，排查用）
+  state: ./output/state.json
+  logs: ./logs

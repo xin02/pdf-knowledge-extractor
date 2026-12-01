@@ -1,0 +1,16 @@
+# 敏感信息
+.env
+
+# 运行产物
+__pycache__/
+*.pyc
+output/
+logs/
+blobs/
+.mineru-service.lock
+
+# 本地测试输入（个人 PDF 不入库）
+input/
+
+# 虚拟环境
+.venv/

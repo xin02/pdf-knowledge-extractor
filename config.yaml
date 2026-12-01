@@ -8,6 +8,8 @@ llm:
   max_chunk_chars: 24000
   # 块级整理的并发请求数
   concurrency: 4
+  # 二级整理：每组合并的小节数（组数=小节总数/此值，越大 LLM 调用越少）
+  group_size: 10
   # 单次请求失败重试次数
   max_retries: 3
   # 是否生成复习问答

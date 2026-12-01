@@ -63,7 +63,8 @@ def parse_pdf(pdf_path: Path, raw_dir: Path, cfg: dict) -> tuple[Path, str]:
     _ensure_server()
 
     # MinerU 4.x: mineru parse <path> --tier X -p all -o <输出.md 文件路径>
-    # -p all 必须显式指定（默认只解析前 10 页）；-o 是文件而非目录
+    # -p all 必须显式指定（默认只解析前 10 页）；-o 是文件而非目录；
+    # --wait 是 CLI 内联等待上限（默认 60s），整本书远不够，须显式给足
     out_file = raw_dir / f"{pdf_path.stem}.md"
     cmd = _find_mineru_cli() + [
         "parse",
@@ -71,26 +72,39 @@ def parse_pdf(pdf_path: Path, raw_dir: Path, cfg: dict) -> tuple[Path, str]:
         "--tier", cfg.get("tier", "standard"),
         "-p", cfg.get("pages", "all"),
         "-o", str(out_file),
+        "--wait", str(max(timeout - 60, 300)),
     ]
     log.info("MinerU 解析开始: %s", pdf_path.name)
     log.debug("命令: %s", " ".join(cmd))
 
     timeout = int(cfg.get("timeout_seconds", 7200))
-    try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired as e:
-        raise ParseError(f"MinerU 解析超时（>{timeout}s）: {pdf_path.name}") from e
+    max_wait_retries = int(cfg.get("server_ready_retries", 6))
 
-    if proc.returncode != 0:
-        tail = (proc.stderr or proc.stdout or "")[-2000:]
-        raise ParseError(f"MinerU 退出码 {proc.returncode}: {pdf_path.name}\n{tail}")
+    for attempt in range(max_wait_retries + 1):
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as e:
+            raise ParseError(f"MinerU 解析超时（>{timeout}s）: {pdf_path.name}") from e
+
+        if proc.returncode == 0:
+            break
+
+        combined = (proc.stderr or "") + (proc.stdout or "")
+        # 服务进程在但解析引擎（模型）未加载完，或同文档解析仍在进行：等待后重试
+        if ("not ready" in combined or "未就绪" in combined or "仍在进行中" in combined) and attempt < max_wait_retries:
+            wait = 30
+            log.info("MinerU 引擎未就绪（冷启动加载模型中），%ds 后重试（%d/%d）",
+                     wait, attempt + 1, max_wait_retries)
+            time.sleep(wait)
+            continue
+        raise ParseError(f"MinerU 退出码 {proc.returncode}: {pdf_path.name}\n{combined[-2000:]}")
 
     if not out_file.exists() or out_file.stat().st_size == 0:
         raise ParseError(f"MinerU 未产出 Markdown: {out_file}")
